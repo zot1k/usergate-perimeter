@@ -1,0 +1,29 @@
+# Секреты и ключи
+*.key
+*.pem
+*.pub
+id_rsa*
+id_ed25519*
+.env
+.env.*
+!.env.example
+
+# Логи и отчеты сканирования
+*.log
+*.json
+!tests/*.json
+results/
+reports/
+
+# Системный мусор и IDE
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
+
+# Временные файлы архивов и образов
+*.tar
+*.tar.gz
+*.iso
+*.qcow2
