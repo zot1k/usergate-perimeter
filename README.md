@@ -28,7 +28,7 @@
 
 | Роль | Участник | Зона ответственности | Скрипты / Артефакты |
 | :--- | :--- | :--- | :--- |
-| **Lead Architect & SecOps** | **Джунгуров Давид (@zot1k)** | Инфраструктура в Selectel (сети WAN/DMZ/MGMT, ВМ), Git-репозиторий, развертывание и настройка **UserGate Log Analyzer**, сценарии расследования инцидентов | Топология сетей (`docs/network.md`), Log Analyzer, отчёт по безопасности, PR-ревью |
+| **Lead Architect & SecOps** | **Джунгуров Давид** | Инфраструктура в Selectel (сети WAN/DMZ/MGMT, ВМ), Git-репозиторий, развертывание и настройка **UserGate Log Analyzer**, сценарии расследования инцидентов | Топология сетей (`docs/network.md`), Log Analyzer, отчёт по безопасности, PR-ревью |
 | **Security & SSH Bastion** | **Лебедев Владислав** | Реализация **SSH Bastion / Jump Host** на базе UserGate NGFW, аутентификация, профили инспектирования SSH-сессий, SSL VPN | `scripts/ugw-bastion-config.txt`, руководство по подключению к DMZ |
 | **Firewall & Network Rules** | **Исмаилов Руслан** | Зоны безопасности UserGate, правила L3/L4 фильтрации, правила NAT/DNAT для публикации веб-сервисов | `scripts/ugw-firewall.txt`, `scripts/apply-ugw.sh` |
 | **App1 & Web Proxy** | **Кетов Александр** | Развёртывание Linux-dash на хосте `app1`, настройка Nginx reverse-proxy с JSON-форматом логов | `scripts/app1.sh` |
