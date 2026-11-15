@@ -1,30 +1,38 @@
-# Кейс 20. Защищённый периметр приложений: ручная настройка и Bash-скрипты
+# Кейс 20. Защищённый периметр приложений на базе UserGate NGFW 7.x
 
 Профиль: «Инженерия программных продуктов: ИИ в разработке и развёртывании»  
 Трек: DevOps. 1 курс, 1 семестр.  
-Технологии: **UserGate NGFW 7.x, Selectel Cloud, Ubuntu, Nginx, Docker, Bash, ShellCheck, Git**.
+Стек: **UserGate NGFW 7.x (CLI & Web), UserGate Log Analyzer, SSL VPN / SSH Proxy, Selectel Cloud, Ubuntu, Nginx, Docker, Bash, Git**.
 
 ---
 
-## 🏗 Архитектура стенда
+## 🏗 Архитектура стенда (Целевая схема с правками)
 
-- **`ugw`** — UserGate NGFW 7.x (Шлюз периметра). Подключен к сетям: `WAN`, `DMZ`, `MGMT`.
-- **`bastion`** — SSH-бастион (Сеть `MGMT`). Доступен снаружи только через DNAT на `ugw`.
-- **`app1`** — Linux-dash (панель хоста) за Nginx с JSON-логированием (Сеть `DMZ`, порт 80).
-- **`app2`** — whoami (эхо-сервис в Docker) (Сеть `DMZ`, порт 8081).
-- **`siem`** — Сервер сбора логов / UserGate Log Analyzer (Сеть `MGMT`).
+Шлюз **`ugw` (UserGate NGFW 7.x)** является **единственной точкой входа** и совмещает в себе:
+1. **L3/L4/L7 Межсетевой экран и NAT/DNAT** (публикация веб-приложений).
+2. **Встроенный SSH Bastion / Jump Host** — защищённый терминальный доступ к серверам приложений через механизмы UserGate (SSH Proxy / инспектирование сессий / SSL VPN), без использования отдельного Linux-хоста под бастион.
+3. **UserGate Log Analyzer / Syslog Collector** — централизованный сбор, мониторинг и анализ всех событий безопасности и сетевых подключений.
+
+### 🌐 Сегментация сетей:
+- **`WAN`** — внешняя сеть (публичный IP на интерфейсе UserGate).
+- **`DMZ`** (`10.10.20.0/24`) — сегмент защищаемых приложений (без белых IP, SSH доступен только через UserGate):
+  - **`app1`** (`10.10.20.11`): Linux-dash за Nginx с JSON-логированием (порт 80).
+  - **`app2`** (`10.10.20.12`): whoami в Docker-контейнере (порт 8081).
+- **`MGMT`** (`10.10.30.0/24`) — сегмент управления и аналитики (доступ только через UserGate SSL VPN):
+  - **`ugw-mgmt`**: интерфейс управления UserGate (порт 8001 закрыт снаружи!).
+  - **`log-analyzer`**: UserGate Log Analyzer (приёмник журналов безопасности и трафика).
 
 ---
 
-## 👥 Команда проекта и зоны ответственности
+## 👥 Распределение задач в команде (5 человек)
 
-| Роль | Участник | Ответственность | Скрипты / Артефакты |
+| Роль | Участник | Зона ответственности | Скрипты / Артефакты |
 | :--- | :--- | :--- | :--- |
-| **Lead Architect & SecOps** | @zot1k | Сети в Selectel, архитектура периметра, UserGate Log Analyzer / SIEM, расследование инцидентов | Топология сетей, аналитика логов, PR-ревью |
-| **App1 Engineer** | TBD | Linux-dash + Nginx JSON log format | `scripts/app1.sh` |
-| **App2 Engineer** | TBD | Docker Engine + whoami контейнер | `scripts/app2.sh` |
-| **Bastion Engineer** | TBD | SSH hardening, ключи команды, ProxyJump | `scripts/bastion.sh` |
-| **Firewall & QA Automation** | TBD | Маршрутизация ugw, NAT/DNAT, автотесты | `scripts/ugw-cli.txt`, `scripts/apply-ugw.sh`, `tests/check.sh` |
+| **Lead Architect & SecOps** | **@zot1k** | Инфраструктура в Selectel (сети, ВМ, диски), Git-репозиторий, настройка **UserGate Log Analyzer** и сценарии аудита безопасности | Топология сетей (`docs/network.md`), развертывание Log Analyzer, дашборды логов, PR-ревью |
+| **UserGate Core & SSH Bastion** | Студент 2 | Настройка встроенного **SSH Bastion / Jump Host** на UserGate NGFW, аутентификация, профили инспектирования SSH, SSL VPN | `scripts/ugw-bastion-config.txt`, гайд подключения через шлюз |
+| **UserGate Firewall & NAT** | Студент 3 | Правила фильтрации трафика L3/L4 (WAN $\to$ DMZ, DMZ $\to$ Internet), правила DNAT для публикации app1/app2 | `scripts/ugw-firewall.txt`, `scripts/apply-ugw.sh` |
+| **App1 Engineer** | Студент 4 | Развёртывание Linux-dash + Nginx с JSON-логами | `scripts/app1.sh` |
+| **App2 Engineer** | Студент 5 | Развёртывание Docker Engine + контейнер whoami | `scripts/app2.sh` + `tests/check.sh` |
 
 ---
 
@@ -33,16 +41,17 @@
 ```
 case20-perimeter/
 ├── docs/
-│   ├── commands.md      # Журнал выполненных команд по хостам
-│   └── network.md       # Таблица IP-адресации и правила маршрутизации
+│   ├── commands.md              # Журнал выполненных команд
+│   ├── network.md               # Топология сетей, IP-адреса и правила потоков
+│   └── ugw-bastion-guide.md     # Инструкция по SSH-jump через UserGate
 ├── scripts/
-│   ├── app1.sh          # Скрипт развертывания Linux-dash + Nginx
-│   ├── app2.sh          # Скрипт развертывания whoami в Docker
-│   ├── apply-ugw.sh     # Применение конфигурации CLI на UserGate
-│   ├── bastion.sh       # Настройка SSH-бастиона и ключей
-│   └── ugw-cli.txt      # Конфигурационные команды для UserGate CLI
+│   ├── app1.sh                  # Развертывание Linux-dash + Nginx JSON logs
+│   ├── app2.sh                  # Развертывание whoami в Docker
+│   ├── apply-ugw.sh             # Скрипт загрузки конфигурации на UserGate CLI
+│   ├── ugw-firewall.txt         # Конфиг зон, правил фильтрации и DNAT
+│   └── ugw-bastion-config.txt   # Конфиг встроенного SSH Bastion / Proxy
 ├── tests/
-│   └── check.sh         # Скрипт автоматической проверки периметра
+│   └── check.sh                 # Скрипт автоматизированной проверки периметра
 ├── .gitignore
 └── README.md
 ```
@@ -52,13 +61,6 @@ case20-perimeter/
 ## 🚀 Правила разработки (Workflow)
 
 1. **Прямой push в `main` ЗАПРЕЩЁН.**
-2. Для каждого хоста создается отдельная ветка:
-   - `feat/app1`
-   - `feat/app2`
-   - `feat/bastion`
-   - `feat/ugw-rules`
-3. Скрипты обязаны:
-   - Начинаться с `#!/usr/bin/env bash` и `set -euo pipefail`
-   - Быть **идемпотентными** (повторный запуск не приводит к ошибкам или дублям)
-   - Успешно проходить проверку линтером `shellcheck`
-4. После готовности оформляется **Pull Request** в ветку `main`.
+2. Работа строго через ветки: `feat/app1`, `feat/app2`, `feat/ugw-firewall`, `feat/ugw-bastion`, `feat/log-analyzer`.
+3. Все Bash-скрипты проверяются через `shellcheck` и должны быть идемпотентными (`set -euo pipefail`).
+4. Мерж в `main` только через Pull Request.
