@@ -1,15 +1,10 @@
 #!/usr/bin/env bash
+# Ответственный: Исмаилов Руслан
+# Задача: скрипт для пакетной передачи CLI-команд на UserGate по SSH
 set -euo pipefail
 
-UGW_HOST="${UGW_HOST:?Адрес управления UserGate (MGMT)}"
-UGW_USER="${UGW_USER:-Admin}"
-CLI_FILE="${1:-scripts/ugw-cli.txt}"
+# 1. Проверка обязательных переменных (адрес mgmt UserGate, пользователь)
+# [TODO: Исмаилов Руслан]
 
-if [ ! -f "$CLI_FILE" ]; then
-    echo "Файл команд $CLI_FILE не найден!"
-    exit 1
-fi
-
-echo "Применение правил на UserGate $UGW_HOST..."
-grep -v '^\s*#' "$CLI_FILE" | grep -v '^\s*$' \
-  | ssh -tt "${UGW_USER}@${UGW_HOST}"
+# 2. Передача команд из файла конфигурации на шлюз
+# [TODO: Исмаилов Руслан]
