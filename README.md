@@ -24,15 +24,15 @@
 
 ---
 
-## 👥 Распределение задач в команде (5 человек)
+## 👥 Команда проекта и распределение ролей
 
 | Роль | Участник | Зона ответственности | Скрипты / Артефакты |
 | :--- | :--- | :--- | :--- |
-| **Lead Architect & SecOps** | **@zot1k** | Инфраструктура в Selectel (сети, ВМ, диски), Git-репозиторий, настройка **UserGate Log Analyzer** и сценарии аудита безопасности | Топология сетей (`docs/network.md`), развертывание Log Analyzer, дашборды логов, PR-ревью |
-| **UserGate Core & SSH Bastion** | Студент 2 | Настройка встроенного **SSH Bastion / Jump Host** на UserGate NGFW, аутентификация, профили инспектирования SSH, SSL VPN | `scripts/ugw-bastion-config.txt`, гайд подключения через шлюз |
-| **UserGate Firewall & NAT** | Студент 3 | Правила фильтрации трафика L3/L4 (WAN $\to$ DMZ, DMZ $\to$ Internet), правила DNAT для публикации app1/app2 | `scripts/ugw-firewall.txt`, `scripts/apply-ugw.sh` |
-| **App1 Engineer** | Студент 4 | Развёртывание Linux-dash + Nginx с JSON-логами | `scripts/app1.sh` |
-| **App2 Engineer** | Студент 5 | Развёртывание Docker Engine + контейнер whoami | `scripts/app2.sh` + `tests/check.sh` |
+| **Lead Architect & SecOps** | **Джунгуров Давид (@zot1k)** | Инфраструктура в Selectel (сети WAN/DMZ/MGMT, ВМ), Git-репозиторий, развертывание и настройка **UserGate Log Analyzer**, сценарии расследования инцидентов | Топология сетей (`docs/network.md`), Log Analyzer, отчёт по безопасности, PR-ревью |
+| **Security & SSH Bastion** | **Лебедев Владислав** | Реализация **SSH Bastion / Jump Host** на базе UserGate NGFW, аутентификация, профили инспектирования SSH-сессий, SSL VPN | `scripts/ugw-bastion-config.txt`, руководство по подключению к DMZ |
+| **Firewall & Network Rules** | **Исмаилов Руслан** | Зоны безопасности UserGate, правила L3/L4 фильтрации, правила NAT/DNAT для публикации веб-сервисов | `scripts/ugw-firewall.txt`, `scripts/apply-ugw.sh` |
+| **App1 & Web Proxy** | **Кетов Александр** | Развёртывание Linux-dash на хосте `app1`, настройка Nginx reverse-proxy с JSON-форматом логов | `scripts/app1.sh` |
+| **App2 & Containerization** | **Скобелев Александр** | Развёртывание Docker Engine на хосте `app2`, запуск и авторестарт контейнера whoami, автотесты | `scripts/app2.sh`, `tests/check.sh` |
 
 ---
 
