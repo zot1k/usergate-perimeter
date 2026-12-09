@@ -4,7 +4,10 @@
 # Переменные окружения (подставляются перед отправкой на шлюз, например через envsubst в apply-ugw.sh):
 #   BASTION_OPS_PASSWORD - пароль локального пользователя ops (не хранить в Git!)
 #   UGW_PUBLIC_IP        - публичный IP или домен Веб-портала (локально: IP port0)
-#   UGW_PORTAL_ZONE      - зона доступа к Веб-порталу (Selectel: WAN/Untrusted, локально: Management)
+#   UGW_PORTAL_ZONE      - точное имя зоны с учётом регистра (Selectel: Wan, локально: Management)
+#   UGW_PORTAL_SERVICES  - полный список сервисов на зоне (ОБЯЗАТЕЛЬНО задать: enabled-services перезаписывает список!
+#                          На время настройки через Wan: '"Admin Console" "CLI over SSH" "PROXY PORTAL"'
+#                          Финально на внешней зоне:     '"PROXY PORTAL"')
 #   UGW_PORTAL_PORT      - TCP-порт Веб-портала (по умолчанию 10443)
 #   APP1_IP              - IP хоста app1 в DMZ (10.10.20.11)
 #   APP2_IP              - IP хоста app2 в DMZ (10.10.20.12)
@@ -21,7 +24,7 @@ set users auth-profile Bastion-Local-Auth lockout-time 30 auth-methods local-use
 set settings general proxy-portal auth-profile Bastion-Local-Auth enable-ldap off use-captcha off
 set settings general proxy-portal enabled on hostname ${UGW_PUBLIC_IP} port ${UGW_PORTAL_PORT}
 set settings general proxy-portal ssl-profile "Default SSL profile" certificate automatic auth-mode aaa
-set network zone ${UGW_PORTAL_ZONE} enabled-services [ "PROXY PORTAL" ]
+set network zone ${UGW_PORTAL_ZONE} enabled-services [ ${UGW_PORTAL_SERVICES} ]
 
 # 3. Закладки терминального доступа (SSH) к хостам в сегменте DMZ
 create global-portal web-portal 1 upl-rule OK user = "CN=bastion-admins,DC=LOCAL" url = "ssh://${APP1_IP}" icon("ssh.svg") desc("SSH access to app1 (Linux-dash)") enabled(true) name("app1-ssh")
