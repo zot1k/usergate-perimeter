@@ -10,7 +10,7 @@
 #   UGW_WAN_SERVICES - полный список сервисов на внешней зоне (перезаписывает список целиком!):
 #                      при настройке: '"Admin Console" "CLI over SSH" "PROXY PORTAL"'
 #                      финально:      '"PROXY PORTAL"'
-#   APP1_IP          - IP хоста app1 в DMZ (по умолчанию: 10.10.20.11)
+#   APP1_IP          - IP хоста app1 в DMZ (по умолчанию: 192.168.0.4)
 #   APP2_IP          - IP хоста app2 в DMZ (по умолчанию: 10.10.20.12)
 #   APP2_PUBLIC_PORT - TCP-порт сервиса whoami на app2 (по умолчанию: 8081)
 
@@ -24,8 +24,11 @@ set network zone ${UGW_WAN_ZONE} enabled-services [ ${UGW_WAN_SERVICES} ]
 # 2. Библиотеки: пользовательский сервис TCP-8081 и списки IP-адресов для UPL (lib.network)
 create libraries services name TCP-8081 description "Whoami app2 service" protocols new protocol tcp dest-ports ${APP2_PUBLIC_PORT}
 create libraries ip-list name IP-App1 description "app1 DMZ host" type local ips [ ${APP1_IP} ]
+set libraries ip-list IP-App1 ips [ ${APP1_IP} ]
 create libraries ip-list name IP-App2 description "app2 DMZ host" type local ips [ ${APP2_IP} ]
+set libraries ip-list IP-App2 ips [ ${APP2_IP} ]
 create libraries ip-list name IP-UGW-Wan description "ugw Wan interface IP" type local ips [ ${UGW_WAN_DST_IPS} ]
+set libraries ip-list IP-UGW-Wan ips [ ${UGW_WAN_DST_IPS} ]
 
 # 3. Правила Межсетевого экрана (устаревшие версии правил с теми же именами предварительно удаляются в apply-ugw.sh)
 create network-policy firewall 1 upl-rule DENY src.zone = ${UGW_WAN_ZONE} dst.zone = ${UGW_DMZ_ZONE} service = SSH rule_log(session) name("DENY-Direct-SSH-Wan-to-DMZ") enabled(true)
