@@ -11,7 +11,7 @@
 #                      при настройке: '"Admin Console" "CLI over SSH" "PROXY PORTAL"'
 #                      финально:      '"PROXY PORTAL"'
 #   APP1_IP          - IP хоста app1 в DMZ (по умолчанию: 192.168.0.4)
-#   APP2_IP          - IP хоста app2 в DMZ (по умолчанию: 10.10.20.12)
+#   APP2_IP          - IP хоста app2 в DMZ (по умолчанию: 192.168.0.5)
 #   APP2_PUBLIC_PORT - TCP-порт сервиса whoami на app2 (по умолчанию: 8081)
 
 # 1. Зоны безопасности и разрешённые локальные сервисы шлюза
