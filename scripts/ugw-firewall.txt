@@ -45,3 +45,4 @@ create network-policy firewall 9 upl-rule DENY src.zone = ${UGW_WAN_ZONE} rule_l
 create network-policy nat-routing 1 upl-rule OK src.zone = ${UGW_WAN_ZONE} dst.ip = lib.network("IP-UGW-Wan") service = HTTP target_ip("${APP1_IP}") rule_log(session) enabled(true) name("DNAT-app1-HTTP") dnat
 create network-policy nat-routing 2 upl-rule OK src.zone = ${UGW_WAN_ZONE} dst.ip = lib.network("IP-UGW-Wan") service = TCP-8081 target_ip("${APP2_IP}") rule_log(session) enabled(true) name("DNAT-app2-Whoami") dnat
 create network-policy nat-routing 3 upl-rule OK src.zone = ${UGW_DMZ_ZONE} dst.zone = ${UGW_WAN_ZONE} rule_log(session) enabled(true) name("SNAT-DMZ-to-WAN") nat
+create network-policy nat-routing 4 upl-rule OK src.zone = ${UGW_WAN_ZONE} dst.zone = ${UGW_DMZ_ZONE} rule_log(session) enabled(true) name("SNAT-Wan-to-DMZ") nat
