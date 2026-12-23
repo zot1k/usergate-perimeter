@@ -29,7 +29,93 @@
 - IP (DMZ): 10.10.20.11
 - Выполненные команды:
   ```bash
-  # Установка Nginx, клонирование linux-dash
+  # Установка необходимых пакетов
+  sudo apt update
+  sudo apt install -y git nginx curl npm
+
+  # Создание директории под Linux Dash и клонирование репозитория
+  sudo mkdir -p /opt/linux-dash
+  sudo git clone --branch '2.0' --depth 1 https://github.com/tariqbuilds/linux-dash.git /opt/linux-dash
+
+  # Установка зависимостей Linux Dash
+  cd /opt/linux-dash
+  sudo npm install --production
+
+  # Создание системного пользователя для Linux Dash
+  sudo useradd --system -s /usr/sbin/nologin -c 'Web Dashboard' linux-dash
+  sudo chown -R linux-dash:linux-dash /opt/linux-dash
+
+  # Написание systemd-юнита для Linux Dash
+  sudo cat > /etc/systemd/system/linux-dash.service <<EOF
+  [Unit]
+  Description=Linux-dash
+  After=network.target
+
+  [Service]
+  Type=exec
+
+  User=linux-dash
+  Group=linux-dash
+
+  WorkingDirectory=/opt/linux-dash
+
+  ExecStart=/usr/bin/node /opt/linux-dash/app/server/index.js --host 127.0.0.1 --port 8080
+
+  Restart=always
+  StartLimitIntervalSec=60
+  StartLimitBurst=5
+
+  [Install]
+  WantedBy=multi-user.target
+  EOF
+
+  # Запуск Linux Dash
+  sudo systemctl daemon-reload
+  sudo systemctl enable linux-dash
+  sudo systemctl start linux-dash
+
+  # Написание конфигурации nginx
+  sudo cat > /etc/nginx/conf.d/linux-dash.conf <<'EOF'
+  log_format linux_dash_json escape=json '{'
+      '"time":"$time_iso8601",'
+      '"remote":"$remote_addr",'
+      '"xff":"$http_x_forwarded_for",'
+      '"method":"$request_method",'
+      '"uri":"$request_uri",'
+      '"status":$status,'
+      '"bytes":$body_bytes_sent,'
+      '"rt":$request_time'
+  '}';
+
+  server {
+      listen 80 default_server;
+
+      access_log /var/log/nginx/linux_dash_access.json linux_dash_json;
+
+      location / {
+          proxy_pass http://127.0.0.1:8080;
+
+          proxy_http_version 1.1;
+
+          proxy_set_header Host $host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $host;
+
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection "upgrade";
+
+          proxy_redirect off;
+      }
+  }
+  EOF
+
+  sudo rm -f /etc/nginx/sites-enabled/default
+
+  # Проверка конфигурации и загрузка новой конфигурации
+  sudo nginx -t
+  sudo systemctl reload nginx
   ```
 
 ---
