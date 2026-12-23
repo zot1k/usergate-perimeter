@@ -1,16 +1,17 @@
 # Ответственный: Исмаилов Руслан (Firewall & Network Rules)
-# Задача: CLI-команды настройки зон безопасности, сервисов, правил МЭ и NAT/DNAT на UserGate NGFW 7.4.3
+# Задача: CLI-команды настройки зон безопасности, библиотек, правил МЭ и NAT/DNAT на UserGate NGFW 7.4.3
 #
 # Переменные окружения (подставляются через scripts/apply-ugw.sh):
 #   UGW_PUBLIC_IP    - белый IP внешней зоны (Selectel: 178.72.185.229)
+#   UGW_WAN_DST_IPS  - список IP на интерфейсе Wan для DNAT (например, "192.168.1.1 178.72.185.229")
 #   UGW_WAN_ZONE     - имя внешней зоны с учётом регистра (Selectel: Wan)
 #   UGW_DMZ_ZONE     - имя зоны DMZ (по умолчанию: DMZ)
 #   UGW_MGMT_ZONE    - имя зоны управления (по умолчанию: MGMT)
 #   UGW_WAN_SERVICES - полный список сервисов на внешней зоне (перезаписывает список целиком!):
 #                      при настройке: '"Admin Console" "CLI over SSH" "PROXY PORTAL"'
 #                      финально:      '"PROXY PORTAL"'
-#   APP1_IP          - IP хоста app1 в DMZ (по умолчанию: 10.10.20.11)
-#   APP2_IP          - IP хоста app2 в DMZ (по умолчанию: 10.10.20.12)
+#   APP1_IP          - IP хоста app1 в DMZ (по умолчанию: 192.168.0.4)
+#   APP2_IP          - IP хоста app2 в DMZ (по умолчанию: 192.168.0.5)
 #   APP2_PUBLIC_PORT - TCP-порт сервиса whoami на app2 (по умолчанию: 8081)
 
 # 1. Зоны безопасности и разрешённые локальные сервисы шлюза
@@ -20,23 +21,28 @@ create network zone name ${UGW_MGMT_ZONE} description "Management and monitoring
 set network zone ${UGW_MGMT_ZONE} antispoof-enable on enabled-services [ "Admin Console" "CLI over SSH" "Any ICMP" ]
 set network zone ${UGW_WAN_ZONE} enabled-services [ ${UGW_WAN_SERVICES} ]
 
-# 2. Пользовательские сервисы
+# 2. Библиотеки: пользовательский сервис TCP-8081 и списки IP-адресов для UPL (lib.network)
 create libraries services name TCP-8081 description "Whoami app2 service" protocols new protocol tcp dest-ports ${APP2_PUBLIC_PORT}
+create libraries ip-list name IP-App1 description "app1 DMZ host" type local ips [ ${APP1_IP} ]
+set libraries ip-list IP-App1 ips [ ${APP1_IP} ]
+create libraries ip-list name IP-App2 description "app2 DMZ host" type local ips [ ${APP2_IP} ]
+set libraries ip-list IP-App2 ips [ ${APP2_IP} ]
+create libraries ip-list name IP-UGW-Wan description "ugw Wan interface IP" type local ips [ ${UGW_WAN_DST_IPS} ]
+set libraries ip-list IP-UGW-Wan ips [ ${UGW_WAN_DST_IPS} ]
 
-# 3. Правила Межсетевого экрана (повторное применение без дублей, журналирование включено везде)
-delete network-policy firewall all
+# 3. Правила Межсетевого экрана (устаревшие версии правил с теми же именами предварительно удаляются в apply-ugw.sh)
 create network-policy firewall 1 upl-rule DENY src.zone = ${UGW_WAN_ZONE} dst.zone = ${UGW_DMZ_ZONE} service = SSH rule_log(session) name("DENY-Direct-SSH-Wan-to-DMZ") enabled(true)
-create network-policy firewall 2 upl-rule PASS src.zone = ${UGW_WAN_ZONE} dst.zone = ${UGW_DMZ_ZONE} dst.ip = ${APP1_IP} service = (HTTP, HTTPS) rule_log(session) name("ALLOW-Wan-to-App1-HTTP") enabled(true)
-create network-policy firewall 3 upl-rule PASS src.zone = ${UGW_WAN_ZONE} dst.zone = ${UGW_DMZ_ZONE} dst.ip = ${APP2_IP} service = TCP-8081 rule_log(session) name("ALLOW-Wan-to-App2-Whoami") enabled(true)
-create network-policy firewall 4 upl-rule PASS dst.zone = ${UGW_DMZ_ZONE} dst.ip = ${APP1_IP} service = SSH rule_log(session) name("ALLOW-UGW-Bastion-SSH-App1") enabled(true)
-create network-policy firewall 5 upl-rule PASS dst.zone = ${UGW_DMZ_ZONE} dst.ip = ${APP2_IP} service = SSH rule_log(session) name("ALLOW-UGW-Bastion-SSH-App2") enabled(true)
+create network-policy firewall 2 upl-rule PASS src.zone = ${UGW_WAN_ZONE} dst.zone = ${UGW_DMZ_ZONE} dst.ip = lib.network("IP-App1") service = (HTTP, HTTPS) rule_log(session) name("ALLOW-Wan-to-App1-HTTP") enabled(true)
+create network-policy firewall 3 upl-rule PASS src.zone = ${UGW_WAN_ZONE} dst.zone = ${UGW_DMZ_ZONE} dst.ip = lib.network("IP-App2") service = TCP-8081 rule_log(session) name("ALLOW-Wan-to-App2-Whoami") enabled(true)
+create network-policy firewall 4 upl-rule PASS dst.zone = ${UGW_DMZ_ZONE} dst.ip = lib.network("IP-App1") service = SSH rule_log(session) name("ALLOW-UGW-Bastion-SSH-App1") enabled(true)
+create network-policy firewall 5 upl-rule PASS dst.zone = ${UGW_DMZ_ZONE} dst.ip = lib.network("IP-App2") service = SSH rule_log(session) name("ALLOW-UGW-Bastion-SSH-App2") enabled(true)
 create network-policy firewall 6 upl-rule PASS src.zone = ${UGW_DMZ_ZONE} dst.zone = ${UGW_WAN_ZONE} service = (HTTP, HTTPS, DNS) rule_log(session) name("ALLOW-DMZ-to-Wan-Updates") enabled(true)
 create network-policy firewall 7 upl-rule PASS src.zone = ${UGW_MGMT_ZONE} dst.zone = ${UGW_DMZ_ZONE} rule_log(session) name("ALLOW-MGMT-to-DMZ") enabled(true)
 create network-policy firewall 8 upl-rule DENY src.zone = ${UGW_DMZ_ZONE} dst.zone = ${UGW_MGMT_ZONE} rule_log(session) name("DENY-DMZ-to-MGMT") enabled(true)
 create network-policy firewall 9 upl-rule DENY src.zone = ${UGW_WAN_ZONE} rule_log(session) name("DENY-Wan-All-Other") enabled(true)
 
 # 4. Правила трансляции адресов (DNAT на 80 и 8081, SNAT для выхода DMZ в Интернет; порт 10443 не перенаправляется)
-delete network-policy nat-routing all
-create network-policy nat-routing 1 upl-rule OK src.zone = ${UGW_WAN_ZONE} dst.ip = ${UGW_PUBLIC_IP} service = HTTP target_ip("${APP1_IP}") rule_log(session) enabled(true) name("DNAT-app1-HTTP") dnat
-create network-policy nat-routing 2 upl-rule OK src.zone = ${UGW_WAN_ZONE} dst.ip = ${UGW_PUBLIC_IP} service = TCP-8081 target_ip("${APP2_IP}") rule_log(session) enabled(true) name("DNAT-app2-Whoami") dnat
-create network-policy nat-routing 3 upl-rule OK src.zone = ${UGW_DMZ_ZONE} dst.zone = ${UGW_WAN_ZONE} snat_target_ip("${UGW_PUBLIC_IP}") rule_log(session) enabled(true) name("SNAT-DMZ-to-WAN") nat
+create network-policy nat-routing 1 upl-rule OK src.zone = ${UGW_WAN_ZONE} dst.ip = lib.network("IP-UGW-Wan") service = HTTP target_ip("${APP1_IP}") rule_log(session) enabled(true) name("DNAT-app1-HTTP") dnat
+create network-policy nat-routing 2 upl-rule OK src.zone = ${UGW_WAN_ZONE} dst.ip = lib.network("IP-UGW-Wan") service = TCP-8081 target_ip("${APP2_IP}") rule_log(session) enabled(true) name("DNAT-app2-Whoami") dnat
+create network-policy nat-routing 3 upl-rule OK src.zone = ${UGW_DMZ_ZONE} dst.zone = ${UGW_WAN_ZONE} rule_log(session) enabled(true) name("SNAT-DMZ-to-WAN") nat
+create network-policy nat-routing 4 upl-rule OK src.zone = ${UGW_WAN_ZONE} dst.zone = ${UGW_DMZ_ZONE} rule_log(session) enabled(true) name("SNAT-Wan-to-DMZ") nat
