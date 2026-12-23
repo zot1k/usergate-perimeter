@@ -3,9 +3,74 @@
 set -euo pipefail
 
 die() {
-    echo $1 >&2
+    echo "$1" >&2
     exit 1
 }
+
+help() {
+    cat << EOF
+Использование: $0 [ОПЦИИ]
+
+Описание:
+    Скрипт выполняет настройку хоста app1. Параметры берутся из
+    файла с переменными .env (.env находится на 1 директорию выше
+    рабочей директории), либо берется файл указанный после флага
+    --env-file.
+
+Опции:
+    -h, --help            Показать справку
+        --env-file ФАЙЛ   Указать файл с переменными окружения
+
+Примеры:
+    $0 --env-file .env
+    $0 --help
+EOF
+}
+
+parse_args() {
+
+    while (( $# > 0 )); do
+        case "$1" in
+
+            -h|--help)
+                help
+
+                exit 0
+                ;;
+
+            --env-file)
+                (( $# >= 2 )) || die "Ошибка: для --env-file не указан файл"
+
+                ENV_FILE="$2"
+
+                shift 2
+                ;;
+
+            *)
+                help >&2
+
+                die "Ошибка: неизвестный аргумент: $1"
+                ;;
+        esac
+    done
+}
+
+import_env_variables() {
+    
+    local env_file="${ENV_FILE:-../.env}"
+
+    [[ "$env_file" == */* ]] || env_file="./$env_file"
+
+    [[ -f "$env_file" && -r "$env_file" ]] || die "Ошибка: не удается прочитать файл: $env_file"
+
+    source "$env_file"
+
+}
+
+
+# Разбор аргументов
+
+parse_args "$@"
 
 
 #  Проверка наличия root
@@ -15,7 +80,12 @@ if (( EUID != 0 )); then
     exit 1
 fi
 
+
 #  Определение переменных
+
+import_env_variables
+
+[[ -n "${NGINX_AUTH:-}" ]] || die "Ошибка: отсутствует переменная NGINX_AUTH"
 
 LINUX_DASH_REPO="${LINUX_DASH_REPO:-https://github.com/tariqbuilds/linux-dash}"
 LINUX_DASH_TAG="${LINUX_DASH_TAG:-2.0}"
@@ -105,6 +175,9 @@ server {
     access_log /var/log/nginx/linux_dash_access.json linux_dash_json;
 
     location / {
+        auth_basic "Restricted Area";
+        auth_basic_user_file /etc/nginx/auth/linux_dash_passwd;
+
         proxy_pass http://127.0.0.1:8080;
 
         proxy_http_version 1.1;
@@ -125,6 +198,11 @@ EOF
 
 rm -f /etc/nginx/sites-enabled/default
 
+mkdir -p /etc/nginx/auth/
+echo "$NGINX_AUTH" > /etc/nginx/auth/linux_dash_passwd
+chown www-data:www-data /etc/nginx/auth/linux_dash_passwd
+chmod 400 /etc/nginx/auth/linux_dash_passwd
+
 nginx -t || die "Ошибка: некорректная конфигурация nginx"
 
 systemctl reload nginx || systemctl restart nginx
@@ -134,4 +212,9 @@ systemctl reload nginx || systemctl restart nginx
 
 echo "[5/5] Проверка работы"
 
-curl -fsS -m 5 -o /dev/null http://127.0.0.1/ && echo "OK: панель отвечает"
+curl -fsS -m 5 --retry 5 --retry-connrefused -o /dev/null http://127.0.0.1:8080/ || die "Ошибка: Linux Dash не отвечает"
+
+code=$(curl -sS -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1/) || die "Ошибка: nginx недоступен"
+[[ "$code" == 401 ]] || die "Ошибка: ожидался код 401, получен $code"
+
+echo "OK: панель отвечает, авторизация включена"
