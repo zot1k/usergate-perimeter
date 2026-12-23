@@ -96,8 +96,8 @@ LINUX_DASH_EXEC="${LINUX_DASH_EXEC:-/usr/bin/node /opt/linux-dash/app/server/ind
 
 echo "[1/5] Установка нужных пакетов"
 
-apt update
-apt install -y git nginx curl npm
+apt update -qq
+apt install -qq --yes git nginx curl npm
 
 
 #  Клонирование и установка зависимостей Linux Dash
