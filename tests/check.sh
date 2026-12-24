@@ -16,9 +16,9 @@ if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
   UGW_PUBLIC_IP=<IP_или_домен_ugw> ./tests/check.sh
 
 Необязательные переменные окружения:
-  APP1_SCHEME         Протокол для app1 (по умолчанию: http)
-  APP1_PORT           Порт публикации app1 на ugw (по умолчанию: 80)
-  APP1_EXPECTED_CODE  Ожидаемый HTTP-код ответа app1 (по умолчанию: 200)
+  APP1_SCHEME         Протокол для app1 (по умолчанию: https)
+  APP1_PORT           Порт публикации app1 на ugw (по умолчанию: 443)
+  APP1_EXPECTED_CODE  Ожидаемый HTTP-код ответа app1 (по умолчанию: 401)
   APP1_BASIC_AUTH     Пара user:password для Basic Auth (если включена на app1)
   WHOAMI_PORT         Порт публикации app2/whoami на ugw (по умолчанию: 8081)
   UGW_PORTAL_PORT     Порт HTTPS Веб-портала (SSL VPN Bastion) ugw (по умолчанию: 10443)
@@ -64,9 +64,9 @@ fi
 
 # --- Параметры проверки ---
 UGW_PUBLIC_IP="${UGW_PUBLIC_IP:?Укажите внешний IP или домен шлюза ugw (UGW_PUBLIC_IP)}"
-APP1_SCHEME="${APP1_SCHEME:-http}"
-APP1_PORT="${APP1_PORT:-80}"
-APP1_EXPECTED_CODE="${APP1_EXPECTED_CODE:-200}"
+APP1_SCHEME="${APP1_SCHEME:-https}"
+APP1_PORT="${APP1_PORT:-443}"
+APP1_EXPECTED_CODE="${APP1_EXPECTED_CODE:-401}"
 APP1_BASIC_AUTH="${APP1_BASIC_AUTH:-}"
 WHOAMI_PORT="${WHOAMI_PORT:-8081}"
 UGW_PORTAL_PORT="${UGW_PORTAL_PORT:-10443}"
@@ -98,8 +98,9 @@ info "Запуск проверки периметра для UGW_PUBLIC_IP=${UG
 echo "--------------------------------------------------"
 
 # 1. Проверка публикации панели Linux-dash (app1) через UserGate
-if [ "$APP1_PORT" = "80" ] && [ "$APP1_SCHEME" = "http" ]; then
-    target_app1_url="http://${UGW_PUBLIC_IP}/"
+if { [ "$APP1_SCHEME" = "http" ] && [ "$APP1_PORT" = "80" ]; } || \
+   { [ "$APP1_SCHEME" = "https" ] && [ "$APP1_PORT" = "443" ]; }; then
+    target_app1_url="${APP1_SCHEME}://${UGW_PUBLIC_IP}/"
 else
     target_app1_url="${APP1_SCHEME}://${UGW_PUBLIC_IP}:${APP1_PORT}/"
 fi
