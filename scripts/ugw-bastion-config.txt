@@ -1,5 +1,5 @@
 # Ответственный: Лебедев Владислав (Security & SSH Bastion)
-# Задача: конфигурация встроенного SSH Bastion (Веб-портал / SSL VPN) на UserGate NGFW 7.4.3
+# Задача: конфигурация встроенного SSH Bastion и веб-доступа в MGMT (Веб-портал / SSL VPN) на UserGate NGFW 7.4.3
 #
 # Переменные окружения (подставляются перед отправкой на шлюз, например через envsubst в apply-ugw.sh):
 #   BASTION_OPS_PASSWORD - пароль локального пользователя ops (не хранить в Git!)
@@ -9,8 +9,10 @@
 #                          На время настройки через Wan: '"Admin Console" "CLI over SSH" "PROXY PORTAL"'
 #                          Финально на внешней зоне:     '"PROXY PORTAL"')
 #   UGW_PORTAL_PORT      - TCP-порт Веб-портала (по умолчанию 10443)
-#   APP1_IP              - IP хоста app1 в DMZ (10.10.20.11)
-#   APP2_IP              - IP хоста app2 в DMZ (10.10.20.12)
+#   APP1_IP              - IP хоста app1 в DMZ (Selectel: 192.168.0.4)
+#   APP2_IP              - IP хоста app2 в DMZ (Selectel: 192.168.0.5)
+#   UGW_MGMT_IP          - внутренний IP управления ugw в MGMT (Selectel: 10.10.30.3)
+#   LOG_ANALYZER_IP      - внутренний IP UserGate Log Analyzer в MGMT (Selectel: 10.10.30.4)
 
 # 1. Группа доступа, локальный пользователь и профиль аутентификации
 create users group name bastion-admins
@@ -26,6 +28,8 @@ set settings general proxy-portal enabled on hostname ${UGW_PUBLIC_IP} port ${UG
 set settings general proxy-portal ssl-profile "Default SSL profile" certificate automatic auth-mode aaa
 set network zone ${UGW_PORTAL_ZONE} enabled-services [ ${UGW_PORTAL_SERVICES} ]
 
-# 3. Закладки терминального доступа (SSH) к хостам в сегменте DMZ
+# 3. Закладки терминального доступа (DMZ) и консолей управления (MGMT)
 create global-portal web-portal 1 upl-rule OK user = "CN=bastion-admins,DC=LOCAL" url = "ssh://${APP1_IP}" icon("ssh.svg") desc("SSH access to app1 (Linux-dash)") enabled(true) name("app1-ssh")
 create global-portal web-portal 2 upl-rule OK user = "CN=bastion-admins,DC=LOCAL" url = "ssh://${APP2_IP}" icon("ssh.svg") desc("SSH access to app2 (whoami)") enabled(true) name("app2-ssh")
+create global-portal web-portal 3 upl-rule OK user = "CN=bastion-admins,DC=LOCAL" url = "https://${UGW_MGMT_IP}:8001" icon("default.svg") desc("UserGate NGFW Admin Console (MGMT)") enabled(true) name("ugw-admin")
+create global-portal web-portal 4 upl-rule OK user = "CN=bastion-admins,DC=LOCAL" url = "https://${LOG_ANALYZER_IP}:8010" icon("default.svg") desc("UserGate Log Analyzer (MGMT)") enabled(true) name("log-analyzer")

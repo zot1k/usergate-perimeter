@@ -52,6 +52,8 @@ export UGW_PORTAL_ZONE="${UGW_PORTAL_ZONE:-$UGW_WAN_ZONE}"
 export UGW_PORTAL_PORT="${UGW_PORTAL_PORT:-10443}"
 export APP1_IP="${APP1_IP:-192.168.0.4}"
 export APP2_IP="${APP2_IP:-192.168.0.5}"
+export UGW_MGMT_IP="${UGW_MGMT_IP:-10.10.30.3}"
+export LOG_ANALYZER_IP="${LOG_ANALYZER_IP:-10.10.30.4}"
 export APP2_PUBLIC_PORT="${APP2_PUBLIC_PORT:-8081}"
 export UGW_WAN_IP="${UGW_WAN_IP:-192.168.1.1}"
 
@@ -75,7 +77,7 @@ render_commands() {
     raw="$(tr -d '\r' < "$CLI_FILE" | grep -v '^[[:space:]]*#' | grep -v '^[[:space:]]*$')"
 
     if command -v envsubst >/dev/null 2>&1; then
-        printf '%s\n' "$raw" | envsubst '${UGW_PUBLIC_IP} ${UGW_WAN_IP} ${UGW_WAN_DST_IPS} ${UGW_WAN_ZONE} ${UGW_DMZ_ZONE} ${UGW_MGMT_ZONE} ${UGW_WAN_SERVICES} ${UGW_PORTAL_ZONE} ${UGW_PORTAL_SERVICES} ${UGW_PORTAL_PORT} ${APP1_IP} ${APP2_IP} ${APP2_PUBLIC_PORT} ${BASTION_OPS_PASSWORD}'
+        printf '%s\n' "$raw" | envsubst '${UGW_PUBLIC_IP} ${UGW_WAN_IP} ${UGW_WAN_DST_IPS} ${UGW_WAN_ZONE} ${UGW_DMZ_ZONE} ${UGW_MGMT_ZONE} ${UGW_WAN_SERVICES} ${UGW_PORTAL_ZONE} ${UGW_PORTAL_SERVICES} ${UGW_PORTAL_PORT} ${APP1_IP} ${APP2_IP} ${UGW_MGMT_IP} ${LOG_ANALYZER_IP} ${APP2_PUBLIC_PORT} ${BASTION_OPS_PASSWORD}'
     elif command -v python3 >/dev/null 2>&1; then
         printf '%s\n' "$raw" | python3 -c '
 import os, re, sys
@@ -96,6 +98,8 @@ sys.stdout.write(re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", lambda m: os.environ.
             line="${line//\$\{UGW_PORTAL_PORT\}/$UGW_PORTAL_PORT}"
             line="${line//\$\{APP1_IP\}/$APP1_IP}"
             line="${line//\$\{APP2_IP\}/$APP2_IP}"
+            line="${line//\$\{UGW_MGMT_IP\}/$UGW_MGMT_IP}"
+            line="${line//\$\{LOG_ANALYZER_IP\}/$LOG_ANALYZER_IP}"
             line="${line//\$\{APP2_PUBLIC_PORT\}/$APP2_PUBLIC_PORT}"
             line="${line//\$\{BASTION_OPS_PASSWORD\}/${BASTION_OPS_PASSWORD:-}}"
             printf '%s\n' "$line"

@@ -1,12 +1,12 @@
-# SSH Bastion на базе Веб-портала (SSL VPN) UserGate NGFW 7.4.3
+# SSH Bastion и доступ в MGMT на базе Веб-портала (SSL VPN) UserGate NGFW 7.4.3
 
 ## Назначение
 
-Вместо отдельной Linux-ВМ под бастион доступ по SSH к хостам в DMZ (`app1`, `app2`) организован через встроенный **Веб-портал (SSL VPN)** шлюза `ugw`.
+Вместо отдельной Linux-ВМ под бастион доступ по SSH к хостам в DMZ (`app1`, `app2`) и веб-доступ к консолям управления в изолированном сегменте `MGMT` (`ugw`, `LogAnalyzer`) организован через встроенный **Веб-портал (SSL VPN)** шлюза `ugw`.
 
-- Снаружи открыт только HTTPS-порт Веб-портала (`10443/TCP`), прямой `22/TCP` из `Wan` в `DMZ` закрыт.
-- Вход идёт через браузер с аутентификацией по локальной базе UserGate (профиль `Bastion-Local-Auth`, группа `bastion-admins`).
-- Сам UserGate подключается к `app1` и `app2` из внутренней сети и логирует события доступа.
+- Снаружи открыт только HTTPS-порт Веб-портала (`10443/TCP`); прямой `22/TCP` из `Wan` в `DMZ` и админка `8001/TCP` снаружи закрыты.
+- Вход идёт через браузер с аутентификацией по локальной базе UserGate (профиль `Bastion-Local-Auth`, группа `bastion-admins`, пользователь `ops`).
+- Сам UserGate подключается к `app1`/`app2` (DMZ) и `ugw`/`LogAnalyzer` (MGMT) из внутренних сетей и логирует события доступа.
 
 Конфигурация проверена на локальной ВМ (`UserGate NGFW 7.4.3.549285R`, развёртывание с чистого состояния и повторный запуск без дублей) и на облачном стенде в Selectel.
 
@@ -24,50 +24,40 @@
 | `UGW_PORTAL_ZONE` | Точное имя зоны с учётом регистра | `Wan` | `Management` |
 | `UGW_PORTAL_SERVICES` | Полный список сервисов на зоне (см. примечание ниже) | `'"Admin Console" "CLI over SSH" "PROXY PORTAL"'` (на настройке) или `'"PROXY PORTAL"'` (финально) | `'"Admin Console" "CLI over SSH" "PROXY PORTAL"'` |
 | `UGW_PORTAL_PORT` | Порт Веб-портала (не пересекается с `80`/`443` и `8001`) | `10443` | `10443` |
-| `APP1_IP` | Внутренний IP хоста `app1` в DMZ | `10.10.20.11` | `10.10.20.11` |
-| `APP2_IP` | Внутренний IP хоста `app2` в DMZ | `10.10.20.12` | `10.10.20.12` |
+| `APP1_IP` | Внутренний IP хоста `app1` в DMZ | `192.168.0.4` | `10.10.20.11` |
+| `APP2_IP` | Внутренний IP хоста `app2` в DMZ | `192.168.0.5` | `10.10.20.12` |
+| `UGW_MGMT_IP` | Внутренний IP управления `ugw` в сегменте `MGMT` | `10.10.30.3` | `192.168.1.35` |
+| `LOG_ANALYZER_IP` | Внутренний IP `UserGate Log Analyzer` в сегменте `MGMT` | `10.10.30.4` | `10.10.30.4` |
 
-> **Важно про `UGW_PORTAL_SERVICES`:** в UserGate NGFW 7.4.3 команда `set network zone <zone> enabled-services [ ... ]` **полностью перезаписывает** список сервисов на зоне (оператор добавления `+` на этой сборке не поддерживается). Перед применением посмотрите текущие сервисы командой `show network zone <zone>`, чтобы случайно не отключить `Admin Console` или `CLI over SSH` на единственном активном интерфейсе.
+> **Важно про `UGW_PORTAL_SERVICES`:** в UserGate NGFW 7.4.3 команда `set network zone <zone> enabled-services [ ... ]` **полностью перезаписывает** список сервисов на зоне (оператор добавления `+` на этой сборке не поддерживается). Перед применением проверьте текущие сервисы командой `show network zone <zone>`, чтобы случайно не отключить `Admin Console` или `CLI over SSH` на единственном активном интерфейсе.
 
 ---
 
-## Применение конфигурации через CLI (важно для `apply-ugw.sh`)
+## Применение конфигурации через CLI (`scripts/apply-ugw.sh`)
 
 На UserGate NGFW 7.4.3:
 - Передача файла через `pipe | ssh -tt` не срабатывает (CLI закрывает сессию на `EOF` до выполнения команд).
-- Флаг `ssh -n` также посылает `EOF` на stdin и может обрывать выполнение команд (`channel 0: protocol error: close rcvd twice`). Поэтому в цикле нужно читать команды из отдельного файлового дескриптора (`3< <(...)`) **без `-n`**.
+- Флаг `ssh -n` также посылает `EOF` на stdin и может обрывать выполнение команд (`channel 0: protocol error: close rcvd twice`). Поэтому в цикле команды читаются из отдельного файлового дескриптора (`3< <(...)`) **без `-n`**.
 - Рабочий способ — построчный запуск в режиме `ssh exec` на порт **TCP 2200**. В этом режиме CLI сразу принимает команды конфигурации без `configure` и `exit`.
 
-Пример применения на Linux / WSL (пароль `Admin` вводится 1 раз через `SSH_ASKPASS_REQUIRE=force`, очистка `\r` защищает от Windows `CRLF`):
+Рекомендуемый способ применения через общий скрипт `scripts/apply-ugw.sh`:
 
 ```bash
-export BASTION_OPS_PASSWORD='<пароль_ops>'
-export UGW_SSH_HOST='<IP_для_SSH_2200>'
 export UGW_PUBLIC_IP='<белый_IP_портала>'
-export UGW_PORTAL_ZONE='Wan'
-export UGW_PORTAL_SERVICES='"Admin Console" "CLI over SSH" "PROXY PORTAL"'
-export UGW_PORTAL_PORT='10443'
-export APP1_IP='10.10.20.11'
-export APP2_IP='10.10.20.12'
+export BASTION_OPS_PASSWORD='<пароль_ops>'
+export APP1_IP='192.168.0.4'
+export APP2_IP='192.168.0.5'
+export UGW_MGMT_IP='10.10.30.3'
+export LOG_ANALYZER_IP='10.10.30.4'
 
-# Обязательная проверка, чтобы не отправить пустой список сервисов
-: "${BASTION_OPS_PASSWORD:?}" "${UGW_SSH_HOST:?}" "${UGW_PUBLIC_IP:?}" "${UGW_PORTAL_ZONE:?}" "${UGW_PORTAL_SERVICES:?}"
+# Предпросмотр команд без отправки на шлюз
+./scripts/apply-ugw.sh --dry-run scripts/ugw-bastion-config.txt
 
-read -rsp "Admin password: " UGW_PASS; echo
-export UGW_PASS SSH_ASKPASS_REQUIRE=force SSH_ASKPASS=/tmp/ugw_askpass.sh
-printf '#!/bin/sh\nprintf "%%s\\n" "$UGW_PASS"\n' > "$SSH_ASKPASS" && chmod 700 "$SSH_ASKPASS"
+# Применение конфига (пароль Admin запрашивается один раз)
+./scripts/apply-ugw.sh scripts/ugw-bastion-config.txt
 
-while IFS= read -r -u 3 cmd || [ -n "$cmd" ]; do
-  ssh -o LogLevel=ERROR -o PubkeyAuthentication=no -p 2200 "Admin@${UGW_SSH_HOST}" "$cmd" || true
-done 3< <(
-  tr -d '\r' < scripts/ugw-bastion-config.txt \
-    | grep -v '^\s*#' \
-    | grep -v '^\s*$' \
-    | envsubst '${BASTION_OPS_PASSWORD} ${UGW_PUBLIC_IP} ${UGW_PORTAL_ZONE} ${UGW_PORTAL_SERVICES} ${UGW_PORTAL_PORT} ${APP1_IP} ${APP2_IP}'
-)
-
-rm -f "$SSH_ASKPASS"
-unset UGW_PASS SSH_ASKPASS SSH_ASKPASS_REQUIRE
+# Финальное закрытие 8001 и 2200 на внешней зоне Wan (остаётся только PROXY PORTAL)
+./scripts/apply-ugw.sh --harden scripts/ugw-bastion-config.txt
 ```
 
 Примечания:
@@ -83,7 +73,7 @@ unset UGW_PASS SSH_ASKPASS SSH_ASKPASS_REQUIRE
 
 ---
 
-## Инструкция подключения к DMZ (`app1`, `app2`)
+## Инструкция подключения к DMZ (`app1`, `app2`) и MGMT (`ugw-admin`, `log-analyzer`)
 
 1. Если подключаетесь к облачному стенду в Selectel, **полностью отключите сторонний VPN** на ПК (добавления IP в исключения при TUN-режиме часто недостаточно — нестандартные порты `2200` и `10443` могут перехватываться и обрываться).
 2. Откройте в браузере:
@@ -91,22 +81,23 @@ unset UGW_PASS SSH_ASKPASS SSH_ASKPASS_REQUIRE
    https://<UGW_PUBLIC_IP>:10443
    ```
 3. Примите предупреждение браузера о самоподписанном сертификате.
-4. Войдите под учётной записью `ops` (или своей локальной учёткой из группы `bastion-admins`).
-5. В разделе **Закладки** выберите:
-   - `app1-ssh` (`ssh://10.10.20.11`) — хост Linux-dash + Nginx
-   - `app2-ssh` (`ssh://10.10.20.12`) — хост Docker + whoami
-6. В открывшемся браузерном SSH-терминале введите логин и пароль целевого Linux-сервера.
+4. Войдите под учётной записью **`ops`** (база локальных пользователей UserGate, группа `bastion-admins`).
+5. В разделе **Закладки** выберите нужный ресурс:
+   - `app1-ssh` (`ssh://192.168.0.4`) — хост Linux-dash + Nginx (в открывшемся SSH-терминале введите логин/пароль Linux-ВМ `app1`).
+   - `app2-ssh` (`ssh://192.168.0.5`) — хост Docker + whoami (в открывшемся SSH-терминале введите логин/пароль Linux-ВМ `app2`).
+   - `ugw-admin` (`https://10.10.30.3:8001`) — веб-консоль управления UserGate NGFW после `--harden` (на экране админки войдите под учёткой администратора **`Admin`**).
+   - `log-analyzer` (`https://10.10.30.4:8010`) — веб-консоль UserGate Log Analyzer в сегменте `MGMT`.
 
 ---
 
 ## Проверка логов и безопасности
 
-- **Журнал событий UserGate** (`Журналы и отчёты -> Журнал событий`, экспортируется в Log Analyzer):
+- **Журнал событий UserGate** (`Журналы и отчёты -> Журнал событий`, экспортируется по Syslog JSON в Log Analyzer `10.10.30.4:514`):
   - Компонент **`Веб-портал`** — успешные и неудачные входы на портал с именем пользователя (`ops`).
   - Компонент **`Веб-портал SSH`** — попытки открытия SSH-терминала до хостов DMZ с IP источника.
 - **Обязательные проверки периметра:**
   - Порт `10443/TCP` отвечает по HTTPS (открывается форма входа портала).
-  - После завершения настройки периметра на внешней зоне (`Wan`) отключены `Admin Console` (`8001/TCP`) и `CLI over SSH` (`2200/TCP`), а прямой доступ на `22/TCP` из `Wan` в `DMZ` закрыт.
+  - После `--harden` на внешней зоне (`Wan`) отключены `Admin Console` (`8001/TCP`) и `CLI over SSH` (`2200/TCP`), а прямой доступ на `22/TCP` из `Wan` в `DMZ` закрыт; управление шлюзом остаётся доступным через закладку `ugw-admin` внутри `:10443`.
 
 ---
 
@@ -114,7 +105,7 @@ unset UGW_PASS SSH_ASKPASS SSH_ASKPASS_REQUIRE
 
 - **Firewall (`scripts/ugw-firewall.txt`):**
   - Не вешать DNAT на порт `10443/TCP` внешней зоны.
-  - Оставить сервис `"PROXY PORTAL"` включённым на внешней зоне (`Wan`).
-  - Разрешить трафик `TCP 22` от шлюза `ugw` к `10.10.20.11` и `10.10.20.12`, прямой `TCP 22` из `Wan` в `DMZ` запретить.
+  - Оставить сервис `"PROXY PORTAL"` включённым на внешней зоне (`Wan`), а `"Admin Console"` — на внутренней зоне `MGMT` (`port2`, `10.10.30.3`).
+  - Разрешить трафик `TCP 22` от шлюза `ugw` к `192.168.0.4` и `192.168.0.5`, прямой `TCP 22` из `Wan` в `DMZ` запретить.
 - **Автотесты (`tests/check.sh`):**
-  - Вместо старой проверки `ssh -p 2222` / `ssh -J` проверять ответ HTTPS на `https://$UGW_PUBLIC_IP:10443` и недоступность портов `22` и `8001` снаружи.
+  - Проверяют ответ HTTPS на `https://$UGW_PUBLIC_IP:10443` и недоступность портов `22` и `8001` снаружи.
