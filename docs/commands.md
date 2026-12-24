@@ -31,7 +31,7 @@
   ```bash
   # Установка необходимых пакетов
   sudo apt update
-  sudo apt install -y git nginx curl npm
+  sudo apt install -y git nginx curl npm apache2-utils
 
   # Создание директории под Linux Dash и клонирование репозитория
   sudo mkdir -p /opt/linux-dash
@@ -93,6 +93,9 @@
       access_log /var/log/nginx/linux_dash_access.json linux_dash_json;
 
       location / {
+          auth_basic "Restricted Area";
+          auth_basic_user_file /etc/nginx/auth/linux_dash_passwd;
+
           proxy_pass http://127.0.0.1:8080;
 
           proxy_http_version 1.1;
@@ -112,6 +115,10 @@
   EOF
 
   sudo rm -f /etc/nginx/sites-enabled/default
+
+  sudo htpasswd -c /etc/nginx/auth/linux_dash_passwd example
+  chown www-data:www-data /etc/nginx/auth/linux_dash_passwd
+  chmod 400 /etc/nginx/auth/linux_dash_passwd
 
   # Проверка конфигурации и загрузка новой конфигурации
   sudo nginx -t
