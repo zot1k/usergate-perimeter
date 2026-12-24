@@ -150,7 +150,7 @@ EOF
 
 systemctl daemon-reload
 systemctl enable linux-dash
-systemctl start linux-dash
+systemctl restart linux-dash
 
 
 #  Настройка Nginx reverse-proxy
