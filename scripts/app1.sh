@@ -97,7 +97,7 @@ LINUX_DASH_EXEC="${LINUX_DASH_EXEC:-/usr/bin/node /opt/linux-dash/app/server/ind
 echo "[1/5] Установка нужных пакетов"
 
 apt update -qq
-apt install -qq --yes git nginx curl npm
+apt install -qq --yes git nginx curl npm openssl
 
 
 #  Клонирование и установка зависимостей Linux Dash
@@ -170,7 +170,16 @@ log_format linux_dash_json escape=json '{'
 '}';
 
 server {
-    listen 80 default_server;
+    listen 80;
+    
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+
+    ssl_certificate /etc/nginx/ssl/linux_dash.crt;
+    ssl_certificate_key /etc/nginx/ssl/linux_dash.key;
 
     access_log /var/log/nginx/linux_dash_access.json linux_dash_json;
 
@@ -198,6 +207,21 @@ EOF
 
 rm -f /etc/nginx/sites-enabled/default
 
+mkdir -p /etc/nginx/ssl
+
+if [[ ! -f /etc/nginx/ssl/linux_dash.crt || ! -f /etc/nginx/ssl/linux_dash.key ]]; then
+    openssl req -x509 -nodes -days 365 \
+        -newkey rsa:2048 \
+        -subj "/CN=linux-dash" \
+        -keyout /etc/nginx/ssl/linux_dash.key \
+        -out /etc/nginx/ssl/linux_dash.crt
+fi
+
+chown root:root /etc/nginx/ssl/linux_dash.key
+chown root:root /etc/nginx/ssl/linux_dash.crt
+chmod 400 /etc/nginx/ssl/linux_dash.key
+chmod 644 /etc/nginx/ssl/linux_dash.crt
+
 mkdir -p /etc/nginx/auth/
 echo "$NGINX_AUTH" > /etc/nginx/auth/linux_dash_passwd
 chown www-data:www-data /etc/nginx/auth/linux_dash_passwd
@@ -214,7 +238,7 @@ echo "[5/5] Проверка работы"
 
 curl -fsS -m 5 --retry 5 --retry-connrefused -o /dev/null http://127.0.0.1:8080/ || die "Ошибка: Linux Dash не отвечает"
 
-code=$(curl -sS -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1/) || die "Ошибка: nginx недоступен"
+code=$(curl -ksS -m 5 -o /dev/null -w '%{http_code}' https://127.0.0.1/) || die "Ошибка: nginx недоступен"
 [[ "$code" == 401 ]] || die "Ошибка: ожидался код 401, получен $code"
 
 echo "OK: панель отвечает, авторизация включена"
