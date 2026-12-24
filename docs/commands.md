@@ -121,9 +121,34 @@
 ---
 
 ## 4. Хост `app2`
-- ОС: Ubuntu 22.04 LTS
-- IP (DMZ): 10.10.20.12
+- ОС: Ubuntu 24.04 LTS
+- IP (DMZ): 192.168.0.5 (шлюз по умолчанию — `192.168.0.7` на `ngfw`, см. [`docs/network.md`](network.md))
 - Выполненные команды:
   ```bash
-  # Установка Docker и запуск whoami
+  # Проверка сетевого интерфейса и маршрутизации
+  ip -br a
+  ip route
+
+  # Установка Docker и curl, запуск и включение автозапуска демона
+  sudo apt-get update -y
+  sudo apt-get install -y docker.io curl
+  sudo systemctl enable --now docker
+  sudo docker --version
+
+  # Запуск контейнера whoami на зафиксированном теге v1.10.2 с политикой --restart always
+  sudo docker run -d \
+    --name whoami \
+    --restart always \
+    -p 8081:80 \
+    traefik/whoami:v1.10.2
+
+  # Проверка контейнера, слушающего порта 8081 и локального HTTP-ответа
+  sudo docker ps
+  sudo ss -tlnp | grep 8081
+  curl -fsS http://127.0.0.1:8081/
   ```
+- Проверка периметра снаружи (`WAN`):
+  ```bash
+  UGW_PUBLIC_IP=178.72.185.229 ./tests/check.sh
+  ```
+  Все 5 проверок пройдены (`5/5 [ OK ]`): `app1` (`https://178.72.185.229/`, `HTTP 401`), `app2` (`http://178.72.185.229:8081/`, `HTTP 200`, `RemoteAddr` содержит реальный внешний IP клиента), Веб-портал (`https://178.72.185.229:10443/`, `HTTP 200`), порты `22/TCP` и `8001/TCP` закрыты снаружи.
