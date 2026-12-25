@@ -11,8 +11,8 @@
 #   UGW_PORTAL_PORT      - TCP-порт Веб-портала (по умолчанию 10443)
 #   APP1_IP              - IP хоста app1 в DMZ (Selectel: 192.168.0.4)
 #   APP2_IP              - IP хоста app2 в DMZ (Selectel: 192.168.0.5)
-#   UGW_MGMT_IP          - внутренний IP управления ugw в MGMT (Selectel: 10.10.30.3)
-#   LOG_ANALYZER_IP      - внутренний IP UserGate Log Analyzer в MGMT (Selectel: 10.10.30.4)
+#   UGW_MGMT_IP          - внутренний IP управления ugw в MGMT (Selectel: 10.20.30.3)
+#   LOG_ANALYZER_IP      - внутренний IP UserGate Log Analyzer в MGMT (Selectel: 10.20.30.4)
 
 # 1. Группа доступа, локальный пользователь и профиль аутентификации
 create users group name bastion-admins
