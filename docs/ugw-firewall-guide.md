@@ -7,7 +7,7 @@
 1. **Зоны безопасности:**
    - `Wan` — внешняя зона. На этапе настройки разрешены `"Admin Console"`, `"CLI over SSH"`, `"PROXY PORTAL"`; в финальном режиме (`--harden`) остаётся только `"PROXY PORTAL"` (`10443/TCP`), порты `8001` и `2200` снаружи закрыты.
    - `DMZ` — сегмент серверов `app1` (`192.168.0.4`) и `app2` (`192.168.0.5`). Включён `antispoof-enable on`, управление шлюзом с DMZ отключено (`"Any ICMP"`).
-   - `MGMT` (`10.10.30.0/24`) — зона управления (`Admin Console`, `CLI over SSH`, `Any ICMP`).
+   - `MGMT` (`10.20.30.0/24`) — зона управления (`Admin Console`, `CLI over SSH`, `Any ICMP`).
 
 2. **Правила фильтрации (принцип «запрещено всё, кроме», с логированием `rule_log(session)`):**
    1. `DENY`: прямой `SSH (22/TCP)` из `Wan` в `DMZ`.
@@ -48,5 +48,5 @@ export UGW_SSH_HOST="<IP_для_SSH_2200>"   # по умолчанию раве�
 При необходимости привязки интерфейсов `port1` (`DMZ`) и `port2` (`MGMT`) через CLI (если ещё не настроены в Selectel):
 ```text
 set network interface adapter port1 ip-addresses [ 10.10.20.1/24 ] enabled on zone "DMZ"
-set network interface adapter port2 ip-addresses [ 10.10.30.1/24 ] enabled on zone "MGMT"
+set network interface adapter port2 ip-addresses [ 10.20.30.1/24 ] enabled on zone "MGMT"
 ```
