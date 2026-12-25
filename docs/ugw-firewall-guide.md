@@ -22,6 +22,7 @@
 
 3. **NAT / DNAT (с учётом Selectel Floating IP `178.72.185.229` → `port0` `192.168.1.1`):**
    - `DNAT-app1-HTTP`: публикация `80/TCP` с `lib.network("IP-UGW-Wan")` (`192.168.1.1`, `178.72.185.229`) на `192.168.0.4`.
+   - `DNAT-app1-HTTPS`: публикация `443/TCP` с `lib.network("IP-UGW-Wan")` на `192.168.0.4`.
    - `DNAT-app2-Whoami`: публикация `8081/TCP` с `lib.network("IP-UGW-Wan")` на `192.168.0.5`.
    - `SNAT-DMZ-to-WAN`: выход хостов `DMZ` в Интернет через интерфейс `Wan` (masquerade `nat`).
    - Порт `10443/TCP` Веб-портала (SSH Bastion) в DNAT не участвует и обслуживается самим шлюзом.

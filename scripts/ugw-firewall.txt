@@ -41,8 +41,8 @@ create network-policy firewall 7 upl-rule PASS src.zone = ${UGW_MGMT_ZONE} dst.z
 create network-policy firewall 8 upl-rule DENY src.zone = ${UGW_DMZ_ZONE} dst.zone = ${UGW_MGMT_ZONE} rule_log(session) name("DENY-DMZ-to-MGMT") enabled(true)
 create network-policy firewall 9 upl-rule DENY src.zone = ${UGW_WAN_ZONE} rule_log(session) name("DENY-Wan-All-Other") enabled(true)
 
-# 4. Правила трансляции адресов (DNAT на 80 и 8081, SNAT для выхода DMZ в Интернет; порт 10443 не перенаправляется)
+# 4. Правила трансляции адресов (DNAT на 80, 443 и 8081, SNAT для выхода DMZ в Интернет; порт 10443 не перенаправляется)
 create network-policy nat-routing 1 upl-rule OK src.zone = ${UGW_WAN_ZONE} dst.ip = lib.network("IP-UGW-Wan") service = HTTP target_ip("${APP1_IP}") rule_log(session) enabled(true) name("DNAT-app1-HTTP") dnat
-create network-policy nat-routing 2 upl-rule OK src.zone = ${UGW_WAN_ZONE} dst.ip = lib.network("IP-UGW-Wan") service = TCP-8081 target_ip("${APP2_IP}") rule_log(session) enabled(true) name("DNAT-app2-Whoami") dnat
-create network-policy nat-routing 3 upl-rule OK src.zone = ${UGW_DMZ_ZONE} dst.zone = ${UGW_WAN_ZONE} rule_log(session) enabled(true) name("SNAT-DMZ-to-WAN") nat
-create network-policy nat-routing 4 upl-rule OK src.zone = ${UGW_WAN_ZONE} dst.zone = ${UGW_DMZ_ZONE} rule_log(session) enabled(true) name("SNAT-Wan-to-DMZ") nat
+create network-policy nat-routing 2 upl-rule OK src.zone = ${UGW_WAN_ZONE} dst.ip = lib.network("IP-UGW-Wan") service = HTTPS target_ip("${APP1_IP}") rule_log(session) enabled(true) name("DNAT-app1-HTTPS") dnat
+create network-policy nat-routing 3 upl-rule OK src.zone = ${UGW_WAN_ZONE} dst.ip = lib.network("IP-UGW-Wan") service = TCP-8081 target_ip("${APP2_IP}") rule_log(session) enabled(true) name("DNAT-app2-Whoami") dnat
+create network-policy nat-routing 4 upl-rule OK src.zone = ${UGW_DMZ_ZONE} dst.zone = ${UGW_WAN_ZONE} rule_log(session) enabled(true) name("SNAT-DMZ-to-WAN") nat
