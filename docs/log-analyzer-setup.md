@@ -31,12 +31,12 @@ qemu-img convert -f vmdk -O qcow2 \
 
 ## 2. Настройка сети и зон в CLI `UserGate LogAnalyzer`
 
-Так как образ UGOS не использует `cloud-init`, сетевые настройки нового интерфейса (`port2`, MAC `fa:16:3e:f4:51:af`) и шлюза по умолчанию на `ngfw` (`10.20.30.3`) применены через консоль Selectel (`Admin@eretheamefro>`):
+Так как образ UGOS не использует `cloud-init`, сетевые настройки нового интерфейса (`port5`, MAC `fa:16:3e:f4:51:af`) и шлюза по умолчанию на `ngfw` (`10.20.30.3`) применены через консоль Selectel (`Admin@eretheamefro>`):
 
 ```text
 configure
 
-edit network interface adapter port2
+edit network interface adapter port5
   set ip-addresses [ 10.20.30.4/24 ]
   set enabled on
   set zone Trusted
@@ -44,7 +44,7 @@ exit
 
 edit network gateway Default
   set ip 10.20.30.3
-  set interface port2
+  set interface port5
 exit
 
 edit network zone Trusted
