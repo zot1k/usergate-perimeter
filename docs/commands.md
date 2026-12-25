@@ -31,7 +31,7 @@
   ```bash
   # Установка необходимых пакетов
   sudo apt update
-  sudo apt install -y git nginx curl npm
+  sudo apt install -y git nginx curl npm apache2-utils openssl
 
   # Создание директории под Linux Dash и клонирование репозитория
   sudo mkdir -p /opt/linux-dash
@@ -88,11 +88,23 @@
   '}';
 
   server {
-      listen 80 default_server;
+    listen 80;
+    
+    return 301 https://$host$request_uri;
+  }
+
+  server {
+      isten 443 ssl;
+
+      ssl_certificate /etc/nginx/ssl/linux_dash.crt;
+      ssl_certificate_key /etc/nginx/ssl/linux_dash.key;
 
       access_log /var/log/nginx/linux_dash_access.json linux_dash_json;
 
       location / {
+          auth_basic "Restricted Area";
+          auth_basic_user_file /etc/nginx/auth/linux_dash_passwd;
+
           proxy_pass http://127.0.0.1:8080;
 
           proxy_http_version 1.1;
@@ -112,6 +124,21 @@
   EOF
 
   sudo rm -f /etc/nginx/sites-enabled/default
+
+  mkdir -p /etc/nginx/ssl
+  openssl req -x509 -nodes -days 365 \
+        -newkey rsa:2048 \
+        -keyout /etc/nginx/ssl/linux_dash.key \
+        -out /etc/nginx/ssl/linux_dash.crt
+  chown root:root /etc/nginx/ssl/linux_dash.key
+  chown root:root /etc/nginx/ssl/linux_dash.crt
+  chmod 400 /etc/nginx/ssl/linux_dash.key
+  chmod 644 /etc/nginx/ssl/linux_dash.crt
+
+  mkdir -p /etc/nginx/auth/
+  sudo htpasswd -c /etc/nginx/auth/linux_dash_passwd example
+  chown www-data:www-data /etc/nginx/auth/linux_dash_passwd
+  chmod 400 /etc/nginx/auth/linux_dash_passwd
 
   # Проверка конфигурации и загрузка новой конфигурации
   sudo nginx -t
