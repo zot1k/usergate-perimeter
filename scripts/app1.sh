@@ -63,6 +63,7 @@ import_env_variables() {
 
     [[ -f "$env_file" && -r "$env_file" ]] || die "Ошибка: не удается прочитать файл: $env_file"
 
+    # shellcheck source=/dev/null
     source "$env_file"
 
 }
