@@ -94,7 +94,7 @@
   }
 
   server {
-      isten 443 ssl;
+      listen 443 ssl;
 
       ssl_certificate /etc/nginx/ssl/linux_dash.crt;
       ssl_certificate_key /etc/nginx/ssl/linux_dash.key;
